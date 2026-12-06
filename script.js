@@ -687,7 +687,6 @@
     },
   ];
 
-  
   /* ========================================
      01. DATA & CONFIG
   ======================================== */
@@ -726,13 +725,20 @@
       textPadding: 38,
     },
 
+    drag: {
+      startDistance: 8,
+      tearDistance: 35,
+      maxRotation: 18,
+      releaseDistance: 50,
+      releaseDuration: 180,
+    },
+
     about: {
       maxFontSize: 20,
       minFontSize: 1,
       fitIterations: 16,
     },
   };
-
 
   /* ========================================
      02. DOM & STATE
@@ -754,8 +760,7 @@
   const overlay = $("#overlay");
   const sheet = $("#sheet");
 
-  const [leftChev, rightChev] =
-    findit.querySelectorAll(".chev");
+  const [leftChev, rightChev] = findit.querySelectorAll(".chev");
 
   const phoneQuery = matchMedia(CONFIG.mobileQuery);
 
@@ -774,7 +779,7 @@
   };
 
   let layoutFrame = null;
-
+  let drag = null;
 
   /* ========================================
      03. UTILITIES
@@ -800,16 +805,13 @@
   }
 
   function getTab(target) {
-    return target instanceof Element
-      ? target.closest(".tab")
-      : null;
+    return target instanceof Element ? target.closest(".tab") : null;
   }
 
   function getTabIndex(target) {
     const tab = getTab(target);
     return tab ? Number(tab.dataset.i) : null;
   }
-
 
   /* ========================================
      04. STUDENT PAPERS
@@ -825,8 +827,8 @@
 
       tab.setAttribute(
         "aria-label",
-        `${pad(index + 1)} ${student.name}, ${student.topic}`
-        + ` — 작품 ${student.books.length}권 보기`
+        `${pad(index + 1)} ${student.name}, ${student.topic}` +
+          ` — 종이를 당기거나 Enter 키로 작품 ${student.books.length}권 보기`,
       );
 
       const paper = element("span", "paper");
@@ -834,7 +836,7 @@
 
       label.append(
         element("span", "nm", student.name),
-        element("span", "tp", student.topic)
+        element("span", "tp", student.topic),
       );
 
       paper.append(label);
@@ -850,30 +852,24 @@
 
     strip.parentElement.setAttribute(
       "aria-label",
-      `참여 학생 ${students.length}명`
+      `참여 학생 ${students.length}명`,
     );
   }
-
 
   function fitTabs() {
     const firstTab = strip.querySelector(".tab");
 
     if (!firstTab) return;
 
-    const config = state.mobile
-      ? CONFIG.paper.mobile
-      : CONFIG.paper.desktop;
+    const config = state.mobile ? CONFIG.paper.mobile : CONFIG.paper.desktop;
 
     const width = state.mobile
       ? config.width
       : Math.round(
           Math.min(
             config.maxWidth,
-            Math.max(
-              config.minWidth,
-              innerWidth * config.widthRatio
-            )
-          )
+            Math.max(config.minWidth, innerWidth * config.widthRatio),
+          ),
         );
 
     strip.style.setProperty("--tw", `${width}px`);
@@ -883,16 +879,10 @@
 
     if (!W || !H) return;
 
-    const availableLength = Math.max(
-      60,
-      H - CONFIG.paper.textPadding
-    );
+    const availableLength = Math.max(60, H - CONFIG.paper.textPadding);
 
     const stretch =
-      parseFloat(
-        getComputedStyle(root)
-          .getPropertyValue("--sx-ticket")
-      ) || 0.7;
+      parseFloat(getComputedStyle(root).getPropertyValue("--sx-ticket")) || 0.7;
 
     const measurements = [];
 
@@ -905,7 +895,7 @@
         {
           el: label.children[1],
           max: W * config.topicScale,
-        }
+        },
       );
     });
 
@@ -918,9 +908,8 @@
     const sizes = measurements.map(({ el, max }) => {
       const unitWidth = (el.offsetWidth / 100) * stretch;
 
-      const size = unitWidth > 0
-        ? Math.min(max, availableLength / unitWidth)
-        : max;
+      const size =
+        unitWidth > 0 ? Math.min(max, availableLength / unitWidth) : max;
 
       return Math.max(CONFIG.paper.minFontSize, size);
     });
@@ -931,14 +920,15 @@
     });
   }
 
-
   /* ========================================
      05. IMAGE PREVIEW
   ======================================== */
 
   function getPreviewSource(student) {
-    return student.previewImage ||
-      `${CONFIG.previewDirectory}/${student.name}.${CONFIG.previewExtension}`;
+    return (
+      student.previewImage ||
+      `${CONFIG.previewDirectory}/${student.name}.${CONFIG.previewExtension}`
+    );
   }
 
   function clearImagePreview() {
@@ -971,20 +961,19 @@
 
     state.preview = preview;
 
-    // 이미지 로딩 전 기본 로고 숨기기
-    wordbox.classList.add("has-preview");
-
     image.onload = () => {
       // 빠르게 다른 학생으로 이동했을 경우 무시
       if (state.preview !== preview) return;
 
       wordbox.append(image);
+      wordbox.classList.add("has-preview");
     };
 
     image.onerror = () => {
       if (state.preview !== preview) return;
 
       console.warn("이미지 로딩 실패:", image.src);
+      clearImagePreview();
     };
 
     image.src = getPreviewSource(student);
@@ -996,7 +985,8 @@
       return;
     }
 
-    const index = state.hovered ?? state.focused;
+    const index =
+      (drag?.ghost ? drag.index : null) ?? state.hovered ?? state.focused;
 
     if (index === null) {
       clearImagePreview();
@@ -1005,7 +995,6 @@
 
     showImagePreview(index);
   }
-
 
   /* ========================================
      06. ABOUT
@@ -1022,9 +1011,7 @@
 
     const x = left.right;
 
-    const y = state.mobile
-      ? center.top
-      : Math.max(left.top, right.top);
+    const y = state.mobile ? center.top : Math.max(left.top, right.top);
 
     const width = right.left - left.right;
 
@@ -1075,6 +1062,11 @@
   function toggleAbout(open = !state.aboutOpen) {
     if (open === state.aboutOpen) return;
 
+      // 텍스트 선택 초기화
+  window.getSelection()?.removeAllRanges();
+
+    cancelPaperDrag();
+
     state.aboutOpen = open;
     state.hovered = null;
     state.focused = null;
@@ -1088,7 +1080,7 @@
 
     findit.setAttribute(
       "aria-label",
-      open ? "전시 정보 닫기" : "전시 정보 열기"
+      open ? "전시 정보 닫기" : "전시 정보 열기",
     );
 
     if (open) {
@@ -1107,7 +1099,6 @@
       });
     }
   }
-
 
   /* ========================================
      07. ROUTING
@@ -1133,16 +1124,14 @@
 
     const book = Math.max(
       0,
-      Math.min(
-        (Number(match[2]) || 1) - 1,
-        student.books.length - 1
-      )
+      Math.min((Number(match[2]) || 1) - 1, student.books.length - 1),
     );
 
     return { index, book };
   }
 
   function route() {
+    cancelPaperDrag();
     const target = parseRoute(location.hash);
 
     if (target) {
@@ -1152,7 +1141,6 @@
     }
   }
 
-
   /* ========================================
      08. WORK DETAIL
   ======================================== */
@@ -1160,10 +1148,7 @@
   function createBack() {
     const back = button("back");
 
-    back.setAttribute(
-      "aria-label",
-      "포스터로 돌아가기"
-    );
+    back.setAttribute("aria-label", "포스터로 돌아가기");
 
     back.innerHTML = `
       <svg
@@ -1183,10 +1168,7 @@
   function createBookTabs(student, selected) {
     const tabs = element("ol", "tabs");
 
-    tabs.setAttribute(
-      "aria-label",
-      `${student.name}의 책`
-    );
+    tabs.setAttribute("aria-label", `${student.name}의 책`);
 
     student.books.forEach((book, index) => {
       const li = element("li");
@@ -1194,10 +1176,7 @@
 
       tab.dataset.b = index;
 
-      tab.setAttribute(
-        "aria-current",
-        String(index === selected)
-      );
+      tab.setAttribute("aria-current", String(index === selected));
 
       li.append(tab);
       tabs.append(li);
@@ -1243,18 +1222,14 @@
     const text = element("div", "text");
     const description = element("div", "b-desc");
 
-    book.desc
-      .split(/\n+/)
-      .forEach((paragraph) => {
-        description.append(
-          element("p", null, paragraph)
-        );
-      });
+    book.desc.split(/\n+/).forEach((paragraph) => {
+      description.append(element("p", null, paragraph));
+    });
 
     text.append(
       element("h3", "b-title", book.title),
       element("p", "b-info", book.info),
-      description
+      description,
     );
 
     return text;
@@ -1265,15 +1240,9 @@
 
     heading.id = "w-title";
 
-    const title = element(
-      "span",
-      "sq70",
-      student.name
-    );
+    const title = element("span", "sq70", student.name);
 
-    title.append(
-      element("span", "tp", `〈${student.topic}〉`)
-    );
+    title.append(element("span", "tp", `〈${student.topic}〉`));
 
     heading.append(title);
 
@@ -1296,16 +1265,13 @@
     const back = createBack();
     const body = element("div", "body");
 
-    body.append(
-      createShots(book),
-      createWorkText(book)
-    );
+    body.append(createShots(book), createWorkText(book));
 
     sheet.replaceChildren(
       back,
       createWorkHeading(student),
       createBookTabs(student, selected),
-      body
+      body,
     );
 
     state.current = {
@@ -1327,18 +1293,14 @@
       back.focus({
         preventScroll: true,
       });
-
     } else if (previous?.index !== index) {
       overlay.scrollTop = 0;
 
       back.focus({
         preventScroll: true,
       });
-
     } else {
-      const selectedTab = sheet.querySelector(
-        '[aria-current="true"]'
-      );
+      const selectedTab = sheet.querySelector('[aria-current="true"]');
 
       (selectedTab || back).focus({
         preventScroll: true,
@@ -1358,8 +1320,7 @@
     state.hovered = null;
     state.focused = null;
 
-    const target =
-      state.returnTo || strip.querySelector(".tab");
+    const target = state.returnTo || strip.querySelector(".tab");
 
     target?.focus({
       preventScroll: true,
@@ -1370,15 +1331,14 @@
     updatePreview();
   }
 
-
   /* ========================================
      09. RESPONSIVE LAYOUT
   ======================================== */
 
   function layout() {
+    cancelPaperDrag();
     state.mobile =
-      phoneQuery.matches ||
-      innerHeight > innerWidth * CONFIG.portraitRatio;
+      phoneQuery.matches || innerHeight > innerWidth * CONFIG.portraitRatio;
 
     root.classList.toggle("m", state.mobile);
 
@@ -1399,12 +1359,202 @@
     });
   }
 
+  /* ========================================
+     PAPER TEAR INTERACTION
+  ======================================== */
+
+  function startPaperDrag(event) {
+    if (event.button !== 0 || !event.isPrimary || drag || state.current) return;
+
+    const tab = getTab(event.target);
+    if (!tab || !strip.contains(tab)) return;
+
+    drag = {
+      tab,
+      index: Number(tab.dataset.i),
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      startX: event.clientX,
+      startY: event.clientY,
+      dx: 0,
+      dy: 0,
+      ghost: null,
+      animation: null,
+      releasing: false,
+    };
+  }
+
+  function createDragGhost(tab) {
+    const paper = tab.querySelector(".paper");
+    const rect = paper.getBoundingClientRect();
+    const ghost = element("div", "paper-drag-ghost");
+
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, {
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+    });
+    ghost.append(paper.cloneNode(true));
+    document.body.append(ghost);
+    return ghost;
+  }
+
+  function updateDragPosition(current, event) {
+    current.dx = event.clientX - current.startX;
+    current.dy = event.clientY - current.startY;
+  }
+
+  function dragTransform(x, y) {
+    const max = CONFIG.drag.maxRotation;
+    const rotation = Math.max(-max, Math.min(max, x * 0.18));
+    return `translate3d(${x}px, ${y}px, 0) rotate(${rotation}deg)`;
+  }
+
+  function movePaperDrag(event) {
+    const current = drag;
+    if (!current || current.releasing || event.pointerId !== current.pointerId)
+      return;
+
+    // Lost mouse-up recovery.
+    if (current.pointerType === "mouse" && !(event.buttons & 1)) {
+      clearPaperDrag(current);
+      return;
+    }
+
+    updateDragPosition(current, event);
+    const { dx, dy } = current;
+
+    if (!current.ghost) {
+      const x = Math.abs(dx);
+      const y = Math.abs(dy);
+      if (Math.max(x, y) < CONFIG.drag.startDistance) return;
+
+      // Touch horizontal swipes stay native; mouse/pen drag in any direction.
+      if (current.pointerType === "touch" && x > y) {
+        clearPaperDrag(current);
+        return;
+      }
+
+      current.ghost = createDragGhost(current.tab);
+      current.tab.classList.add("is-dragging");
+      root.classList.add("is-tearing");
+
+      try {
+        current.tab.setPointerCapture(event.pointerId);
+      } catch {
+        clearPaperDrag(current);
+        return;
+      }
+      updatePreview();
+    }
+
+    if (event.cancelable) event.preventDefault();
+    current.ghost.style.transform = dragTransform(dx, dy);
+  }
+
+  function clearPaperDrag(current) {
+    if (drag !== current) return false;
+    drag = null;
+
+    current.animation?.cancel();
+    current.ghost?.remove();
+    current.tab.classList.remove("is-dragging");
+    root.classList.remove("is-tearing");
+
+    if (current.tab.hasPointerCapture(current.pointerId)) {
+      current.tab.releasePointerCapture(current.pointerId);
+    }
+
+    if (current.ghost) {
+      // Restore the actual hover target after pointer capture ends.
+      state.hovered =
+        current.pointerType === "mouse" && !current.releasing
+          ? getTabIndex(
+              document.elementFromPoint(
+                current.startX + current.dx,
+                current.startY + current.dy,
+              ),
+            )
+          : null;
+      updatePreview();
+    }
+    return true;
+  }
+
+  function cancelPaperDrag() {
+    if (drag) clearPaperDrag(drag);
+  }
+
+  function endPaperDrag(event) {
+    const current = drag;
+    if (!current || current.releasing || event.pointerId !== current.pointerId)
+      return;
+    if (!current.ghost || event.type !== "pointerup") {
+      clearPaperDrag(current);
+      return;
+    }
+
+    updateDragPosition(current, event);
+    const { dx, dy } = current;
+    const distance = Math.hypot(dx, dy);
+    const torn = distance >= CONFIG.drag.tearDistance;
+    const extra = CONFIG.drag.releaseDistance;
+    current.releasing = true;
+
+    const start = dragTransform(dx, dy);
+    const end = torn
+      ? dragTransform(
+          dx + (dx / distance) * extra,
+          dy + (dy / distance) * extra,
+        )
+      : dragTransform(0, 0);
+
+    const finish = () => {
+      if (!clearPaperDrag(current)) return;
+      if (torn) {
+        go(current.index, 0, current.tab);
+      } else if (current.pointerType === "mouse") {
+        state.hovered = getTabIndex(
+          document.elementFromPoint(current.startX + dx, current.startY + dy),
+        );
+        updatePreview();
+      }
+    };
+
+    if (
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !current.ghost.animate
+    ) {
+      finish();
+      return;
+    }
+
+    current.animation = current.ghost.animate(
+      [
+        { transform: start, opacity: 1 },
+        { transform: end, opacity: torn ? 0 : 1 },
+      ],
+      {
+        duration: CONFIG.drag.releaseDuration,
+        easing: "ease-out",
+        fill: "forwards",
+      },
+    );
+    current.animation.finished.then(finish, () => clearPaperDrag(current));
+  }
 
   /* ========================================
      10. EVENT HANDLERS
   ======================================== */
 
   function handleWheel(event) {
+    if (drag?.ghost) {
+      event.preventDefault();
+      return;
+    }
+
     const vertical = Math.abs(event.deltaY);
     const horizontal = Math.abs(event.deltaX);
 
@@ -1448,9 +1598,7 @@
   function handleFocusIn(event) {
     const tab = getTab(event.target);
 
-    state.focused = tab?.matches(":focus-visible")
-      ? getTabIndex(tab)
-      : null;
+    state.focused = tab?.matches(":focus-visible") ? getTabIndex(tab) : null;
 
     updatePreview();
   }
@@ -1458,9 +1606,7 @@
   function handleFocusOut(event) {
     const next = getTab(event.relatedTarget);
 
-    state.focused = next?.matches(":focus-visible")
-      ? getTabIndex(next)
-      : null;
+    state.focused = next?.matches(":focus-visible") ? getTabIndex(next) : null;
 
     updatePreview();
   }
@@ -1470,7 +1616,10 @@
 
     if (!tab) return;
 
-    go(Number(tab.dataset.i), 0, tab);
+    // 키보드 접근성만 유지
+    if (!drag && event.detail === 0) {
+      go(Number(tab.dataset.i), 0, tab);
+    }
   }
 
   function handleDetailClick(event) {
@@ -1482,15 +1631,17 @@
     const tab = event.target.closest("[data-b]");
 
     if (tab && state.current) {
-      go(
-        state.current.index,
-        Number(tab.dataset.b)
-      );
+      go(state.current.index, Number(tab.dataset.b));
     }
   }
 
   function handleKeydown(event) {
     if (event.key === "Escape") {
+      if (drag) {
+        cancelPaperDrag();
+        return;
+      }
+
       if (!overlay.hidden) {
         location.hash = "";
       } else if (state.aboutOpen) {
@@ -1505,9 +1656,7 @@
       return;
     }
 
-    const controls = [
-      ...sheet.querySelectorAll("button:not([disabled])"),
-    ];
+    const controls = [...sheet.querySelectorAll("button:not([disabled])")];
 
     const first = controls[0];
     const last = controls.at(-1);
@@ -1515,13 +1664,11 @@
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last?.focus();
-
     } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first?.focus();
     }
   }
-
 
   /* ========================================
      11. EVENT BINDING
@@ -1530,56 +1677,27 @@
   function bindEvents() {
     // Responsive
 
-    window.addEventListener(
-      "resize",
-      scheduleLayout
-    );
+    window.addEventListener("resize", scheduleLayout);
 
-    window.addEventListener(
-      "load",
-      scheduleLayout,
-      { once: true }
-    );
+    window.addEventListener("load", scheduleLayout, { once: true });
 
-    phoneQuery.addEventListener?.(
-      "change",
-      scheduleLayout
-    );
+    phoneQuery.addEventListener?.("change", scheduleLayout);
 
     document.fonts?.ready.then(scheduleLayout);
 
     // Student papers
 
-    strip.addEventListener(
-      "wheel",
-      handleWheel,
-      { passive: false }
-    );
+    strip.addEventListener("wheel", handleWheel, { passive: false });
 
-    strip.addEventListener(
-      "pointerover",
-      handlePointerOver
-    );
+    strip.addEventListener("pointerover", handlePointerOver);
 
-    strip.addEventListener(
-      "pointerleave",
-      handlePointerLeave
-    );
+    strip.addEventListener("pointerleave", handlePointerLeave);
 
-    strip.addEventListener(
-      "focusin",
-      handleFocusIn
-    );
+    strip.addEventListener("focusin", handleFocusIn);
 
-    strip.addEventListener(
-      "focusout",
-      handleFocusOut
-    );
+    strip.addEventListener("focusout", handleFocusOut);
 
-    strip.addEventListener(
-      "click",
-      handleTabClick
-    );
+    strip.addEventListener("click", handleTabClick);
 
     // About
 
@@ -1593,37 +1711,54 @@
       toggleAbout(false);
     });
 
-    about.addEventListener("click", () => {
-      // 모바일은 스크롤과 본문 터치를 방해하지 않음
-      if (!state.mobile) {
-        toggleAbout(false);
-      }
-    });
+about.addEventListener("click", () => {
+  if (state.mobile) return;
+
+  const selection = window.getSelection();
+
+  // 텍스트를 드래그하여 선택한 경우 닫지 않음
+  if (selection && !selection.isCollapsed) {
+    return;
+  }
+
+  toggleAbout(false);
+});
 
     // Work detail
 
-    sheet.addEventListener(
-      "click",
-      handleDetailClick
-    );
+    sheet.addEventListener("click", handleDetailClick);
 
-    window.addEventListener(
-      "hashchange",
-      route
-    );
+    window.addEventListener("hashchange", route);
 
-    window.addEventListener(
-      "keydown",
-      handleKeydown
-    );
+    window.addEventListener("keydown", handleKeydown);
+
+    strip.addEventListener("pointerdown", startPaperDrag);
+
+    window.addEventListener("pointermove", movePaperDrag, { passive: false });
+
+    window.addEventListener("pointerup", endPaperDrag);
+
+    window.addEventListener("pointercancel", endPaperDrag);
+    strip.addEventListener("lostpointercapture", endPaperDrag);
+    window.addEventListener("blur", cancelPaperDrag);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancelPaperDrag();
+    });
   }
-
 
   /* ========================================
      12. INITIALIZE
   ======================================== */
 
   function init() {
+    // 최초 접속 및 새로고침 시 URL 해시 제거
+    if (
+      performance.getEntriesByType("navigation")[0]?.type === "reload" &&
+      location.hash
+    ) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+
     createTabs();
     bindEvents();
     layout();
@@ -1631,5 +1766,4 @@
   }
 
   init();
-
 })();

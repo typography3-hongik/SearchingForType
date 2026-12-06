@@ -31,7 +31,6 @@
     local("Helvetica Neue Condensed Bold"), local("HelveticaNeueCondensedBold");
 }
 
-
 /* ========================================
    01. DESIGN TOKENS
 ======================================== */
@@ -45,11 +44,10 @@
   --muted: #968fe0;
 
   /* Typography */
-  --f-ticket: "HN Cond", "Archivo", "SUIT Heavy",
-    "SUIT", "Noto Sans KR", sans-serif;
+  --f-ticket:
+    "HN Cond", "Archivo", "SUIT Heavy", "SUIT", "Noto Sans KR", sans-serif;
 
-  --f-body: "Noto Sans KR", "Apple SD Gothic Neo",
-    "Malgun Gothic", sans-serif;
+  --f-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
   --f-heavy: "SUIT Heavy", "SUIT", var(--f-body);
   --f-about: "SUIT Variable", sans-serif;
@@ -74,11 +72,32 @@
   --about-gap: 6em;
   --about-font-size: 20px;
 
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .22 0 0 0 0 .4 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+
+  --tear-background: var(--ink);
+  --tear-shadow: drop-shadow(4px 8px 12px rgb(106 95 213 / 50%));
+
+  --tear-shape: polygon(
+    0 2px,
+    5% 4px,
+    12% 1px,
+    18% 5px,
+    25% 2px,
+    33% 7px,
+    41% 4px,
+    48% 1px,
+    56% 6px,
+    63% 3px,
+    71% 8px,
+    79% 4px,
+    86% 1px,
+    93% 5px,
+    100% 2px,
+    100% 100%,
+    0 100%
+  );
 
   color-scheme: light;
 }
-
 
 /* ========================================
    02. RESET
@@ -124,6 +143,10 @@ img {
   outline-offset: 2px;
 }
 
+::selection {
+  background-color: var(--ink);
+  color: #ffffff;
+}
 
 /* ========================================
    03. POSTER LAYOUT
@@ -135,16 +158,13 @@ img {
   max-width: var(--page-max);
   height: 100vh;
   height: calc(
-    100dvh
-    - env(safe-area-inset-top, 0px)
-    - env(safe-area-inset-bottom, 0px)
+    100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
   );
 
   min-height: 480px;
   margin: 0 auto;
 
-  padding-inline:
-    max(var(--page-padding), env(safe-area-inset-left, 0px))
+  padding-inline: max(var(--page-padding), env(safe-area-inset-left, 0px))
     max(var(--page-padding), env(safe-area-inset-right, 0px));
 
   padding-block: 14px;
@@ -154,7 +174,6 @@ img {
   grid-template-rows: auto minmax(0, 1fr) auto;
   row-gap: var(--page-gap);
 }
-
 
 /* ========================================
    04. TOP SLOGAN
@@ -170,7 +189,6 @@ img {
   width: 100%;
   height: auto;
 }
-
 
 /* ========================================
    05. MAIN LOGO & PREVIEW
@@ -272,7 +290,6 @@ html:not(.m) .findit > .wordbox {
   opacity: 0;
 }
 
-
 /* ========================================
    06. STUDENT PAPERS
 ======================================== */
@@ -285,92 +302,68 @@ html:not(.m) .findit > .wordbox {
 
 .strip {
   display: flex;
-
   overflow-x: auto;
   overflow-y: hidden;
-
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   scroll-snap-type: x proximity;
-
   border-left: 1.5px solid var(--ink);
 }
 
-.strip::-webkit-scrollbar {
-  display: none;
-}
+.strip::-webkit-scrollbar { display: none; }
 
 .tab {
   position: relative;
-
+  display: block;
   flex: 0 0 var(--tw);
+  min-width: 0;
   height: var(--th);
-
   border-right: 1.5px solid var(--ink);
-
+  background: transparent;
   color: var(--ink);
   text-align: left;
-
+  overflow: hidden;
+  cursor: grab;
   touch-action: pan-x;
   user-select: none;
   -webkit-user-select: none;
-
   scroll-snap-align: start;
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.95) 0%,
-      rgba(222, 221, 234, 0.6) 14%,
-      rgba(255, 255, 255, 0.98) 28%,
-      rgba(240, 239, 246, 0.7) 46%,
-      rgba(212, 211, 227, 0.55) 64%,
-      rgba(255, 255, 255, 0.98) 80%,
-      rgba(230, 229, 240, 0.7) 100%
-    ),
-    linear-gradient(
-      100deg,
-      rgba(255, 255, 255, 0) 30%,
-      rgba(255, 255, 255, 0.9) 48%,
-      rgba(255, 255, 255, 0) 62%
-    ),
-    var(--grain),
-    #f6f6fa;
 }
 
-/* Paper surface */
+.tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tear-background);
+  clip-path: var(--tear-shape);
+  opacity: 0;
+  pointer-events: none;
+}
 
 .paper {
   position: absolute;
   inset: 0;
-
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-
   overflow: hidden;
   background: var(--paper);
-
-  transform-origin: 50% 0;
+  pointer-events: none;
   transition: background-color 0.15s;
 }
-
-/* Original typography */
 
 .label {
   position: relative;
   width: max-content;
   flex-shrink: 0;
-
   font-family: var(--f-ticket);
   font-weight: 900;
   font-stretch: 75%;
   font-size: 22px;
   line-height: 0.98;
   letter-spacing: 0.01em;
-
   text-align: center;
-
   transform-origin: center;
   transform: rotate(-90deg) scaleX(var(--sx-ticket));
 }
@@ -382,20 +375,34 @@ html:not(.m) .findit > .wordbox {
   white-space: nowrap;
 }
 
-.label .nm {
-  margin-bottom: 0.06em;
-}
+.label .nm { margin-bottom: 0.06em; }
 
 @media (hover: hover) {
-  .tab:hover .paper {
-    background: var(--tint);
-  }
+  .tab:hover .paper { background: var(--tint); }
 }
 
-.tab:focus-visible .paper {
-  background: var(--tint);
+.tab:focus-visible .paper { background: var(--tint); }
+
+.tab.is-dragging::before { opacity: 1; }
+.tab.is-dragging .paper { visibility: hidden; }
+
+html.is-tearing,
+html.is-tearing * { cursor: grabbing !important; }
+
+.paper-drag-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 0;
+  will-change: transform;
+  filter: var(--tear-shadow);
 }
 
+.paper-drag-ghost .paper {
+  clip-path: var(--tear-shape);
+  transition: none;
+}
 
 /* ========================================
    07. ABOUT
@@ -435,6 +442,10 @@ html:not(.m) .findit > .wordbox {
   min-height: 100%;
 
   padding: var(--about-padding);
+}
+
+.about-close {
+  cursor: pointer;
 }
 
 .about-grid {
@@ -503,7 +514,6 @@ html:not(.m) .about-close:not(:focus-visible) {
   overflow: hidden;
 }
 
-
 /* ========================================
    08. WORK DETAIL
 ======================================== */
@@ -530,12 +540,10 @@ html:not(.m) .about-close:not(:focus-visible) {
   min-height: 100%;
   margin: 0 auto;
 
-  padding-inline:
-    max(var(--page-padding), env(safe-area-inset-left, 0px))
+  padding-inline: max(var(--page-padding), env(safe-area-inset-left, 0px))
     max(var(--page-padding), env(safe-area-inset-right, 0px));
 
-  padding-block:
-    calc(14px + env(safe-area-inset-top, 0px))
+  padding-block: calc(14px + env(safe-area-inset-top, 0px))
     calc(60px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -695,7 +703,6 @@ html:not(.m) .about-close:not(:focus-visible) {
   line-height: 1.75;
 }
 
-
 /* ========================================
    09. MOBILE
 ======================================== */
@@ -822,7 +829,6 @@ html.m .text {
 html.m .shots {
   gap: 16px;
 }
-
 
 /* ========================================
    10. ACCESSIBILITY
