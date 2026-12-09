@@ -613,8 +613,8 @@ html:not(.m) .about-close:not(:focus-visible) {
   background: var(--tint);
   color: var(--ink);
 
-  font-family: var(--f-heavy);
-  font-weight: 900;
+  font-family: "SUIT", var(--f-body);
+  font-weight: 500;
   font-size: 13px;
 
   white-space: nowrap;
@@ -665,6 +665,20 @@ html:not(.m) .about-close:not(:focus-visible) {
   object-fit: cover;
 }
 
+/* 실제 사진은 원본 비율 그대로 */
+.shot.photo {
+  aspect-ratio: auto;
+  background: none;
+}
+
+.shot.photo img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 85vh;
+}
+
 .text {
   position: sticky;
   top: 20px;
@@ -688,8 +702,8 @@ html:not(.m) .about-close:not(:focus-visible) {
   margin: 0 0 28px;
 
   font-family: "SUIT", var(--f-body);
-  font-weight: 800;
-  font-size: 15px;
+  font-weight: 500;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -807,7 +821,7 @@ html.m .b-title {
 }
 
 html.m .b-info {
-  font-size: 12.5px;
+  font-size: 11.5px;
   margin-bottom: 18px;
 }
 

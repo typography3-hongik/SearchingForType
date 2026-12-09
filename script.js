@@ -706,6 +706,11 @@
     previewDirectory: "images",
     previewExtension: "png",
 
+    // 작품 사진: images/works/이름/ 폴더
+    //   {책번호}-0.jpg = 책장 앞 전시전경 (그 책 페이지 맨 위)
+    //   {책번호}-{사진번호}.jpg = 개인 이미지 (예: 2-1.jpg = 두 번째 책의 첫 사진)
+    photoDirectory: "images/works",
+
     paper: {
       desktop: {
         minWidth: 70,
@@ -738,6 +743,57 @@
       minFontSize: 1,
       fitIterations: 16,
     },
+  };
+
+  // 사진 목록: 이름 → books: 책마다 개인 이미지 장수, views: 책마다 전시전경(1=있음, 파일명 {책번호}-0.jpg)
+  const PHOTOS = {
+    이연준: { books: [0], views: [1] },
+    송현진: { books: [0, 0], views: [1, 1] },
+    박정해: { books: [0, 0], views: [1, 1] },
+    박상준: { books: [0], views: [1] },
+    강주연: { books: [3], views: [1] },
+    강한비: { books: [2, 2], views: [1, 1] },
+    구예령: { books: [3], views: [1] },
+    금서현: { books: [3], views: [1] },
+    김나영: { books: [3], views: [1] },
+    김단: { books: [3], views: [1] },
+    김도윤: { books: [3, 3], views: [1, 1] },
+    김민서: { books: [3, 3], views: [1, 1] },
+    김수정: { books: [3, 3], views: [1, 1] },
+    김유찬: { books: [3, 0], views: [1, 1] },
+    김효은: { books: [3, 3], views: [1, 1] },
+    박수민: { books: [3, 3], views: [1, 1] },
+    박찬영: { books: [3, 3, 3], views: [1, 1, 1] },
+    방예은: { books: [3, 3], views: [1, 1] },
+    서예림: { books: [3, 3], views: [1, 1] },
+    손서연: { books: [3, 3], views: [1, 1] },
+    송가은: { books: [3, 3], views: [1, 1] },
+    신재윤: { books: [3, 3], views: [1, 1] },
+    양인서: { books: [3, 3], views: [1, 1] },
+    오승희: { books: [0, 3], views: [1, 1] },
+    우지원: { books: [3, 3], views: [1, 1] },
+    유세진: { books: [3, 3], views: [1, 1] },
+    유지예: { books: [3, 3], views: [1, 1] },
+    이동호: { books: [0, 2], views: [1, 1] },
+    이루리: { books: [3, 3], views: [1, 1] },
+    이승연: { books: [3, 3], views: [1, 1] },
+    이윤하: { books: [2], views: [1] },
+    이태경: { books: [3, 3], views: [1, 1] },
+    임유정: { books: [3, 3], views: [1, 1] },
+    장예지: { books: [2, 1], views: [1, 1] },
+    전채령: { books: [3], views: [1] },
+    정서윤: { books: [3] },
+    정유주: { books: [3], views: [1] },
+    정채연: { books: [1, 1], views: [1, 1] },
+    조연우: { books: [3, 3], views: [1, 1] },
+    조재형: { books: [2, 3], views: [1, 1] },
+    진소이: { books: [3, 2], views: [1, 1] },
+    최지안: { books: [3, 3], views: [1, 1] },
+    최지우: { books: [3], views: [1] },
+    홍아인: { books: [3], views: [1] },
+    황성훈: { books: [3, 3], views: [1, 1] },
+    황예준: { books: [2], views: [1] },
+    황은진: { books: [3], views: [1] },
   };
 
   /* ========================================
@@ -1185,38 +1241,106 @@
     return tabs;
   }
 
-  function createShots(book) {
-    const shots = element("div", "shots");
+  function photoSources(student, book, bookIndex) {
+    if (book.images.length) return book.images;
 
-    if (book.images.length) {
-      book.images.forEach((src, index) => {
-        const shot = element("div", "shot");
-        const image = element("img");
+    const entry = PHOTOS[student.name];
+    if (!entry) return [];
 
-        image.src = src;
-        image.alt = `『${book.title}』 사진 ${index + 1}`;
-        image.decoding = "async";
+    const dir = `${CONFIG.photoDirectory}/${student.name}`;
+    const list = [];
 
-        if (index > 0) {
-          image.loading = "lazy";
-        }
+    if (entry.views?.[bookIndex]) list.push(`${dir}/${bookIndex + 1}-0.jpg`);
 
-        shot.append(image);
-        shots.append(shot);
-      });
-    } else {
-      for (let i = 0; i < 2; i++) {
-        const shot = element("div", "shot");
+    const count = entry.books?.[bookIndex] ?? 0;
+    for (let i = 1; i <= count; i++) list.push(`${dir}/${bookIndex + 1}-${i}.jpg`);
 
-        shot.setAttribute("role", "img");
-        shot.setAttribute("aria-label", "사진 준비 중");
+    return list;
+  }
 
-        shots.append(shot);
-      }
+  function addPlaceholders(shots) {
+    for (let i = 0; i < 2; i++) {
+      const shot = element("div", "shot");
+
+      shot.setAttribute("role", "img");
+      shot.setAttribute("aria-label", "사진 준비 중");
+
+      shots.append(shot);
     }
+  }
+
+  // 전시전경(0) → 개인 이미지(1~3) 순서. 없는 파일은 자리에서 빠진다.
+  function createShots(student, book, bookIndex) {
+    const shots = element("div", "shots");
+    const sources = photoSources(student, book, bookIndex);
+    const hasView =
+      Boolean(PHOTOS[student.name]?.views?.[bookIndex]) && !book.images.length;
+    let pending = sources.length;
+    let loaded = 0;
+
+    const settle = () => {
+      pending -= 1;
+      if (pending === 0 && loaded === 0) addPlaceholders(shots);
+    };
+
+    sources.forEach((src, index) => {
+      const shot = element("div", "shot photo");
+      const image = element("img");
+
+      image.alt =
+        hasView && index === 0
+          ? `${student.name} 전시 전경`
+          : `『${book.title}』 사진 ${hasView ? index : index + 1}`;
+      image.decoding = "async";
+      if (index > 0) image.loading = "lazy";
+
+      image.onload = () => {
+        loaded += 1;
+        settle();
+      };
+
+      image.onerror = () => {
+        shot.remove();
+        settle();
+      };
+
+      image.src = src;
+
+      shot.append(image);
+      shots.append(shot);
+    });
+
+    if (!sources.length) addPlaceholders(shots);
 
     return shots;
   }
+
+  // 책 사양 표기 통일: W·H와 쪽수 괄호 빼기, ×·mm·쪽 형식 맞추기, 중복 쪽수 제거
+  function formatInfo(info) {
+    const parts = info
+      .replace(/W\s*(\d)/g, "$1")
+      .replace(/(\d)\s*[×xX]\s*H?\s*(\d+)\s*(mm)?/g, "$1×$2mm")
+      .replace(/\(\s*(\d+)\s*쪽\s*\)/g, ",$1쪽")
+      .replace(/(\d+)\s*p\b/g, "$1쪽")
+      .replace(/[디다]지털\s*프린팅/g, "디지털 인쇄")
+      .replace(/\s+제본/g, "제본")
+      .replace(/노출사철(?!제본)/g, "노출사철제본")
+      .split(",")
+      .map((part) => part.trim().replace(/\.$/, ""))
+      .filter(Boolean);
+
+    // 쪽수는 한 번만, 맨 뒤에
+    const pages = parts.filter((part) => /^\d+쪽$/.test(part));
+    const rest = parts.filter((part) => !/^\d+쪽$/.test(part));
+
+    // 괄호 안 쉼표(혼합제본(중철제본,고무줄제본))는 원래대로 붙여 둔다
+    const joined = rest.join(", ").replace(/\(([^)]*)\)/g, (m, inner) =>
+      `(${inner.replace(/, /g, ",")})`,
+    );
+
+    return pages.length ? `${joined}, ${pages[0]}` : joined;
+  }
+
 
   function createWorkText(book) {
     const text = element("div", "text");
@@ -1228,7 +1352,7 @@
 
     text.append(
       element("h3", "b-title", book.title),
-      element("p", "b-info", book.info),
+      element("p", "b-info", formatInfo(book.info)),
       description,
     );
 
@@ -1265,7 +1389,7 @@
     const back = createBack();
     const body = element("div", "body");
 
-    body.append(createShots(book), createWorkText(book));
+    body.append(createShots(student, book, selected), createWorkText(book));
 
     sheet.replaceChildren(
       back,
