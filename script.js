@@ -709,7 +709,7 @@
     // 작품 사진: images/works/이름/ 폴더
     //   {책번호}-0.jpg = 책장 앞 전시전경 (그 책 페이지 맨 위)
     //   {책번호}-{사진번호}.jpg = 개인 이미지 (예: 2-1.jpg = 두 번째 책의 첫 사진)
-    photoDirectory: "images/works",
+    photoDirectory: "works",
 
     paper: {
       desktop: {
