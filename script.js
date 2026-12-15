@@ -2207,7 +2207,7 @@ function startTearHint() {
     const nm = ghost.querySelector(".nm");
     const tp = ghost.querySelector(".tp");
 
-    nm.textContent = "잡아뜯어보세요";
+    nm.textContent = "잡아 뜯어보세요";
     nm.style.margin = "0";
 
     tp.style.display = "none";
