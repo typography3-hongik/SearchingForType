@@ -1065,14 +1065,14 @@
     const center = wordbox.getBoundingClientRect();
     const parent = poster.getBoundingClientRect();
 
-    const x = left.right;
+    const x = state.mobile ? left.left : left.right;
 
     const y = state.mobile ? center.top : Math.max(left.top, right.top);
 
-    const width = right.left - left.right;
+    const width = state.mobile ? right.right - left.left : right.left - left.right;
 
     const height = state.mobile
-      ? center.height
+      ? findit.getBoundingClientRect().bottom - y
       : Math.min(left.bottom, right.bottom) - y;
 
     if (width <= 0 || height <= 0) return;
