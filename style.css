@@ -913,3 +913,185 @@ html.m .shots {
     transition: none !important;
   }
 }
+
+/* ========================================
+   FIRST VISIT — PAPER TEAR GUIDE
+======================================== */
+
+/* 안내 모션 중 원래 종이 숨기기 */
+.tab.is-hinting::before {
+  opacity: 1;
+}
+
+.tab.is-hinting .paper {
+  visibility: hidden;
+}
+
+/* 문어발 잡아당기기 */
+.paper-drag-ghost.tear-hint {
+  z-index: 20;
+  pointer-events: none;
+  animation: hint-pull 3s ease-in-out infinite;
+}
+
+/* 가상 마우스 커서 */
+.tear-hint-hand {
+  position: absolute;
+  z-index: 2;
+
+  left: 50%;
+  top: 65%;
+
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  margin-top: -16px;
+
+  color: #222;
+  pointer-events: none;
+  filter: drop-shadow(1px 3px 3px rgb(0 0 0 / 40%));
+
+  animation: hint-hand 3s ease-in-out infinite;
+}
+
+.tear-hint-hand svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+
+  fill: var(--ink);
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 펼친 손 */
+.tear-hint-hand .hand-open {
+  animation: hint-open 3s steps(1, end) infinite;
+}
+
+/* 움켜쥔 손 */
+.tear-hint-hand .hand-grab {
+  animation: hint-grab 3s steps(1, end) infinite;
+}
+
+/* 종이 움직임 */
+@keyframes hint-pull {
+  0%, 28%, 82%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+
+  52%, 65% {
+    transform: translate3d(10px, -80px, 0) rotate(5deg);
+  }
+}
+
+/* 손의 접근과 이탈 */
+@keyframes hint-hand {
+  0% {
+    opacity: 0;
+    transform: translate(25px, 15px);
+  }
+
+  18%, 82% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(25px, 15px);
+  }
+}
+
+/* grab → grabbing 전환 */
+@keyframes hint-open {
+  0%, 86% { opacity: 1; }
+  25% { opacity: 0; }
+}
+
+@keyframes hint-grab {
+  0%, 86% { opacity: 0; }
+  25% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tear-hint {
+    display: none;
+  }
+
+  .tab.is-hinting .paper {
+    visibility: visible;
+  }
+}
+
+.tear-hint .label .nm {
+  margin: 0;
+}
+
+/* ========================================
+   FIRST VISIT — SCROLL GUIDE
+======================================== */
+
+.strip-wrap {
+  position: relative;
+}
+
+.strip-scroll-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: 84px;
+  height: 48px;
+
+  transform: translate(-50%, -50%);
+
+  color: #fff;
+  pointer-events: none;
+  z-index: 20;
+
+  filter: drop-shadow(1px 3px 3px rgb(0 0 0 / 40%));
+}
+
+.strip-scroll-hint svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.strip-scroll-hint .scroll-wheel {
+  animation: scroll-wheel-motion 0.8s ease-in-out infinite;
+}
+
+.strip-scroll-hint .scroll-arrows {
+  animation: scroll-arrows-motion 1.6s ease-in-out infinite;
+}
+
+.strip-scroll-hint .scroll-arrows {
+  animation: scroll-arrows-motion 1.6s ease-in-out infinite;
+  stroke-linejoin: round;
+}
+
+@keyframes scroll-wheel-motion {
+  0%, 100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes scroll-arrows-motion {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
