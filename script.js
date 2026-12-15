@@ -740,7 +740,7 @@
 
     about: {
       maxFontSize: 20,
-      minFontSize: 1,
+      minFontSize: 14,
       fitIterations: 16,
     },
   };
@@ -1160,13 +1160,23 @@
      07. ROUTING
   ======================================== */
 
-  function go(index, book = 0, from = null) {
-    if (from) state.returnTo = from;
+function go(index, book = 0, from = null) {
+  if (from) state.returnTo = from;
 
-    const suffix = book ? `-${book + 1}` : "";
+  const suffix = book ? `-${book + 1}` : "";
+  const hash = `#s${pad(index + 1)}${suffix}`;
 
-    location.hash = `s${pad(index + 1)}${suffix}`;
+  if (location.hash === hash) return;
+
+  if (state.current && state.current.index === index) {
+    // 같은 학생의 책 전환: 방문 기록 추가하지 않음
+    history.replaceState(history.state, "", hash);
+    route();
+  } else {
+    // 메인에서 학생 상세 페이지 진입: 방문 기록 추가
+    location.hash = hash;
   }
+}
 
   function parseRoute(hash) {
     const match = /^#s(\d+)(?:-(\d+))?$/.exec(hash);
