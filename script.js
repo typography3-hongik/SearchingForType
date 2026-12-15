@@ -1871,6 +1871,165 @@ about.addEventListener("click", () => {
   }
 
   /* ========================================
+   FIRST VISIT GUIDE
+======================================== */
+
+function startTearHint() {
+  const storageKey = "tear-hint-seen";
+
+  // 이미 안내를 본 경우 실행하지 않음
+  try {
+    if (sessionStorage.getItem(storageKey)) return;
+  } catch {}
+
+  if (
+    state.current ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) return;
+
+  let tab = null;
+  let ghost = null;
+  let timer = null;
+
+  // 안내 애니메이션 제거
+  function stopHint() {
+    clearTimeout(timer);
+
+    ghost?.remove();
+    tab?.classList.remove("is-hinting");
+
+    document.removeEventListener("pointerdown", stopHint, true);
+    document.removeEventListener("click", stopHint, true);
+    document.removeEventListener("keydown", stopHint, true);
+    window.removeEventListener("resize", stopHint);
+    strip.removeEventListener("scroll", stopHint);
+
+    try {
+      sessionStorage.setItem(storageKey, "1");
+    } catch {}
+  }
+
+  // 실제 클릭이나 드래그가 시작되기 전에 제거
+  document.addEventListener("pointerdown", stopHint, true);
+  document.addEventListener("click", stopHint, true);
+  document.addEventListener("keydown", stopHint, true);
+
+  timer = setTimeout(() => {
+    const bounds = strip.getBoundingClientRect();
+
+    // 현재 화면에 온전히 보이는 문어발 찾기
+    const visibleTabs = [...strip.querySelectorAll(".tab")]
+      .filter((item) => {
+        const rect = item.getBoundingClientRect();
+
+        return (
+          rect.left >= bounds.left - 2 &&
+          rect.right <= bounds.right + 2
+        );
+      });
+
+    // 화면 중앙에 가까운 문어발 선택
+    tab = visibleTabs[Math.floor(visibleTabs.length / 2)];
+
+    if (!tab) {
+      stopHint();
+      return;
+    }
+
+    // 기존 문어발 뜯기 효과 재사용
+    ghost = createDragGhost(tab);
+    ghost.classList.add("tear-hint");
+    tab.classList.add("is-hinting");
+
+// 안내 애니메이션 전용 문구
+const hintLabel = ghost.querySelector(".label");
+
+if (hintLabel) {
+  const nm = hintLabel.querySelector(".nm");
+  const tp = hintLabel.querySelector(".tp");
+
+  nm.textContent = "잡아 뜯어보세요";
+  tp.style.display = "none";
+
+  // 기존 문어발과 동일한 글자 크기 계산
+  const config = state.mobile
+    ? CONFIG.paper.mobile
+    : CONFIG.paper.desktop;
+
+  const W = tab.clientWidth;
+  const H = tab.clientHeight;
+
+  const availableLength = Math.max(
+    60,
+    H - CONFIG.paper.textPadding
+  );
+
+  const stretch =
+    parseFloat(
+      getComputedStyle(root)
+        .getPropertyValue("--sx-ticket")
+    ) || 0.7;
+
+  [
+    [nm, config.nameScale],
+    [tp, config.topicScale]
+  ].forEach(([el, scale]) => {
+    el.style.fontSize = "100px";
+
+    const unitWidth = (el.offsetWidth / 100) * stretch;
+    const max = W * scale;
+
+    const size = unitWidth > 0
+      ? Math.min(max, availableLength / unitWidth)
+      : max;
+
+    el.style.fontSize =
+      `${Math.max(CONFIG.paper.minFontSize, size)}px`;
+  });
+}
+
+    // 가상의 손 모양 마우스
+    const hand = document.createElement("div");
+    hand.className = "tear-hint-hand";
+
+    hand.innerHTML = `
+      <svg class="hand-open" viewBox="0 0 26 26">
+        <path d="
+          M7 14 V5 Q7 1 11 4 V11
+          V2 Q13 -1 15 2 V11
+          V4 Q18 1 19 5 V12
+          V8 Q22 6 23 10 V15
+          Q23 24 14 24 H12
+          Q7 24 4 19 L1 15
+          Q0 10 4 12 L7 15 Z
+        "/>
+      </svg>
+
+      <svg class="hand-grab" viewBox="0 0 26 26">
+        <path d="
+          M5 11 V7 Q5 4 8 5
+          V3 Q11 0 13 4
+          Q17 1 18 6
+          Q22 4 22 9 V15
+          Q22 23 14 23 H11
+          Q7 23 3 17 L1 13
+          Q0 9 5 11 Z
+        "/>
+        <path d="M8 5 V11 M13 4 V10 M18 6 V12"
+          fill="none"/>
+      </svg>
+    `;
+
+    ghost.append(hand);
+
+    // 화면이나 종이 위치가 바뀌면 안내 종료
+    window.addEventListener("resize", stopHint);
+    strip.addEventListener("scroll", stopHint);
+
+  }, 800);
+}
+
+  /* ========================================
      12. INITIALIZE
   ======================================== */
 
@@ -1887,6 +2046,7 @@ about.addEventListener("click", () => {
     bindEvents();
     layout();
     route();
+    startTearHint();
   }
 
   init();
