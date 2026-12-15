@@ -307,7 +307,7 @@ html:not(.m) .findit > .wordbox {
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   scroll-snap-type: x proximity;
-  border-left: 1.5px solid var(--ink);
+  border-left: 1.5px solid #fff;
 }
 
 .strip::-webkit-scrollbar { display: none; }
@@ -329,6 +329,7 @@ html:not(.m) .findit > .wordbox {
   -webkit-user-select: none;
   scroll-snap-align: start;
 }
+.tab:first-child { border-left: 1.5px solid var(--ink); }
 
 .tab::before {
   content: "";
@@ -527,7 +528,7 @@ html:not(.m) .about-close:not(:focus-visible) {
   color: var(--ink);
 
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* overscroll-behavior: contain; */
   scrollbar-width: none;
 }
 
