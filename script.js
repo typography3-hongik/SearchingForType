@@ -740,7 +740,7 @@
 
     about: {
       maxFontSize: 20,
-      minFontSize: 1,
+      minFontSize: 14,
       fitIterations: 16,
     },
   };
