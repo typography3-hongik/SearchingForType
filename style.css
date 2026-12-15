@@ -858,7 +858,7 @@ html.m .about-close {
 /* Work detail */
 
 html.m .tabs {
-  margin-bottom: 24px;
+  margin-bottom: 36px;
 }
 
 html.m .tabs button {
@@ -879,7 +879,7 @@ html.m .b-title {
 
 html.m .b-info {
   font-size: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 36px;
 }
 
 html.m .b-desc p {
