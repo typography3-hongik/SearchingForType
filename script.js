@@ -1884,10 +1884,196 @@ about.addEventListener("click", () => {
    FIRST VISIT GUIDE
 ======================================== */
 
+/* ========================================
+   FIRST VISIT — SCROLL GUIDE
+======================================== */
+
+function startScrollHint() {
+  const storageKey = "tear-hint-seen";
+
+  try {
+    if (sessionStorage.getItem(storageKey)) return;
+  } catch {}
+
+  if (
+    state.current ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) return;
+
+  const maxScroll = strip.scrollWidth - strip.clientWidth;
+
+  if (maxScroll <= 2) {
+    startTearHint();
+    return;
+  }
+
+  // 가상 마우스 생성
+  const hint = document.createElement("div");
+
+  hint.className = "strip-scroll-hint";
+  hint.setAttribute("aria-hidden", "true");
+
+  hint.innerHTML = `
+    <svg viewBox="0 0 84 48">
+      <rect
+        x="29" y="3"
+        width="26" height="42"
+        rx="12"
+        fill="var(--ink)"
+        stroke="currentColor"
+        stroke-width="1.5"
+      />
+
+      <path
+        d="M30 20 H54 M42 4 V20"
+        stroke="currentColor"
+        stroke-width="1.2"
+        fill="none"
+      />
+
+      <rect
+        class="scroll-wheel"
+        x="39" y="8"
+        width="6" height="10"
+        rx="3"
+        fill="currentColor"
+      />
+
+      <path
+  class="scroll-arrows"
+  d="
+    M2 24
+    L12 14
+    V20 H23 V28 H12 V34 Z
+
+    M82 24
+    L72 14
+    V20 H61 V28 H72 V34 Z
+  "
+  fill="var(--ink)"
+  stroke="#fff"
+  stroke-width="1.5"
+/>
+    </svg>
+  `;
+
+  strip.parentElement.append(hint);
+
+  // 기존 스크롤 설정 저장
+  const originalSnap = strip.style.scrollSnapType;
+  const originalBehavior = strip.style.scrollBehavior;
+
+  strip.style.scrollSnapType = "none";
+  strip.style.scrollBehavior = "auto";
+
+  const startX = strip.scrollLeft;
+
+  const distance =
+    Math.min(strip.clientWidth * 0.5, maxScroll - startX)
+    || -Math.min(strip.clientWidth * 0.5, startX);
+
+  const duration = 3500;
+
+  let startTime = null;
+  let frame = null;
+  let nextTimer = null;
+  let transitioning = false;
+
+  const activePointers = new Set();
+  const controller = new AbortController();
+
+  // 가로 스크롤 반복 모션
+  function animate(time) {
+    if (transitioning) return;
+
+    if (startTime === null) startTime = time;
+
+    const progress =
+      ((time - startTime) % duration) / duration;
+
+    const eased =
+      (1 - Math.cos(progress * Math.PI * 2)) / 2;
+
+    strip.scrollLeft = startX + distance * eased;
+
+    frame = requestAnimationFrame(animate);
+  }
+
+  frame = requestAnimationFrame(animate);
+
+  // 조작이 끝나면 잡아뜯기 안내 실행
+  function scheduleNext() {
+    clearTimeout(nextTimer);
+
+    if (activePointers.size > 0) return;
+
+    nextTimer = setTimeout(() => {
+      controller.abort();
+      startTearHint();
+    }, 80);
+  }
+
+  // 첫 번째 사용자 액션 감지
+  function nextHint() {
+    if (!transitioning) {
+      transitioning = true;
+
+      cancelAnimationFrame(frame);
+      hint.remove();
+
+      strip.style.scrollSnapType = originalSnap;
+      strip.style.scrollBehavior = originalBehavior;
+    }
+
+    scheduleNext();
+  }
+
+  const options = {
+    capture: true,
+    passive: true,
+    signal: controller.signal,
+  };
+
+  // 클릭 및 터치 시작
+  window.addEventListener("pointerdown", (event) => {
+    activePointers.add(event.pointerId);
+    nextHint();
+  }, options);
+
+  // 클릭 및 터치 종료
+  function releasePointer(event) {
+    activePointers.delete(event.pointerId);
+
+    if (transitioning) scheduleNext();
+  }
+
+  window.addEventListener(
+    "pointerup", releasePointer, options
+  );
+
+  window.addEventListener(
+    "pointercancel", releasePointer, options
+  );
+
+  // 휠 및 트랙패드 스크롤
+  window.addEventListener("wheel", nextHint, options);
+
+  // 클릭
+  window.addEventListener("click", nextHint, options);
+
+  // 키보드 입력
+  window.addEventListener("keydown", nextHint, options);
+
+  window.addEventListener("blur", () => {
+    activePointers.clear();
+
+    if (transitioning) scheduleNext();
+  }, options);
+}
+
 function startTearHint() {
   const storageKey = "tear-hint-seen";
 
-  // 이미 안내를 본 경우 실행하지 않음
   try {
     if (sessionStorage.getItem(storageKey)) return;
   } catch {}
@@ -1900,143 +2086,268 @@ function startTearHint() {
   let tab = null;
   let ghost = null;
   let timer = null;
+  let stopped = false;
 
-  // 안내 애니메이션 제거
+  // 안내 종료
   function stopHint() {
+    if (stopped) return;
+
+    stopped = true;
+
     clearTimeout(timer);
 
     ghost?.remove();
     tab?.classList.remove("is-hinting");
 
-    document.removeEventListener("pointerdown", stopHint, true);
-    document.removeEventListener("click", stopHint, true);
-    document.removeEventListener("keydown", stopHint, true);
-    window.removeEventListener("resize", stopHint);
-    strip.removeEventListener("scroll", stopHint);
+    document.removeEventListener(
+      "pointerdown", stopHint, true
+    );
+
+    document.removeEventListener(
+      "keydown", stopHint, true
+    );
+
+    window.removeEventListener(
+      "wheel", stopHint, true
+    );
+
+    window.removeEventListener(
+      "resize", syncHintPosition
+    );
+
+    strip.removeEventListener(
+      "scroll", syncHintPosition
+    );
+
+    ghost = null;
+    tab = null;
 
     try {
       sessionStorage.setItem(storageKey, "1");
     } catch {}
   }
 
-  // 실제 클릭이나 드래그가 시작되기 전에 제거
-  document.addEventListener("pointerdown", stopHint, true);
-  document.addEventListener("click", stopHint, true);
-  document.addEventListener("keydown", stopHint, true);
-
-  timer = setTimeout(() => {
+  // 현재 화면 중앙에 가까운 문어발 선택
+  function findVisibleTab() {
     const bounds = strip.getBoundingClientRect();
+    const center = (bounds.left + bounds.right) / 2;
 
-    // 현재 화면에 온전히 보이는 문어발 찾기
-    const visibleTabs = [...strip.querySelectorAll(".tab")]
+    const visible = [...strip.querySelectorAll(".tab")]
       .filter((item) => {
         const rect = item.getBoundingClientRect();
 
         return (
-          rect.left >= bounds.left - 2 &&
-          rect.right <= bounds.right + 2
+          rect.left >= bounds.left - 1 &&
+          rect.right <= bounds.right + 1
         );
       });
 
-    // 화면 중앙에 가까운 문어발 선택
-    tab = visibleTabs[Math.floor(visibleTabs.length / 2)];
+    visible.sort((a, b) => {
+      const ar = a.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
 
-    if (!tab) {
-      stopHint();
-      return;
+      return (
+        Math.abs((ar.left + ar.right) / 2 - center) -
+        Math.abs((br.left + br.right) / 2 - center)
+      );
+    });
+
+    return visible[0] || null;
+  }
+
+  // 스크롤 및 화면 크기 변화에 따라 위치 동기화
+  function syncHintPosition() {
+    if (!ghost || !tab || stopped) return;
+
+    const bounds = strip.getBoundingClientRect();
+    let rect = tab.querySelector(".paper")
+      .getBoundingClientRect();
+
+    // 관성 스크롤로 안내 종이가 화면 밖으로 이동한 경우
+    if (
+      rect.left < bounds.left - 1 ||
+      rect.right > bounds.right + 1
+    ) {
+      const nextTab = findVisibleTab();
+
+      if (nextTab && nextTab !== tab) {
+        tab.classList.remove("is-hinting");
+
+        tab = nextTab;
+        tab.classList.add("is-hinting");
+
+        rect = tab.querySelector(".paper")
+          .getBoundingClientRect();
+      }
     }
 
-    // 기존 문어발 뜯기 효과 재사용
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+  }
+
+  // 두 번째 안내 등장
+  timer = setTimeout(() => {
+    if (stopped || state.current) return;
+
+    tab = findVisibleTab();
+
+    if (!tab) return;
+
     ghost = createDragGhost(tab);
+
     ghost.classList.add("tear-hint");
     tab.classList.add("is-hinting");
 
-// 안내 애니메이션 전용 문구
-const hintLabel = ghost.querySelector(".label");
+    /* ========================================
+       안내 문구
+    ======================================== */
 
-if (hintLabel) {
-  const nm = hintLabel.querySelector(".nm");
-  const tp = hintLabel.querySelector(".tp");
+    const nm = ghost.querySelector(".nm");
+    const tp = ghost.querySelector(".tp");
 
-  nm.textContent = "잡아 뜯어보세요";
-  tp.style.display = "none";
+    nm.textContent = "잡아뜯어보세요";
+    nm.style.margin = "0";
 
-  // 기존 문어발과 동일한 글자 크기 계산
-  const config = state.mobile
-    ? CONFIG.paper.mobile
-    : CONFIG.paper.desktop;
+    tp.style.display = "none";
 
-  const W = tab.clientWidth;
-  const H = tab.clientHeight;
+    // 기존 문어발과 동일한 글자 크기 계산 방식
+    const config = state.mobile
+      ? CONFIG.paper.mobile
+      : CONFIG.paper.desktop;
 
-  const availableLength = Math.max(
-    60,
-    H - CONFIG.paper.textPadding
-  );
+    const W = tab.clientWidth;
+    const H = tab.clientHeight;
 
-  const stretch =
-    parseFloat(
-      getComputedStyle(root)
-        .getPropertyValue("--sx-ticket")
-    ) || 0.7;
+    const availableLength = Math.max(
+      60,
+      H - CONFIG.paper.textPadding
+    );
 
-  [
-    [nm, config.nameScale],
-    [tp, config.topicScale]
-  ].forEach(([el, scale]) => {
-    el.style.fontSize = "100px";
+    const stretch =
+      parseFloat(
+        getComputedStyle(root)
+          .getPropertyValue("--sx-ticket")
+      ) || 0.7;
 
-    const unitWidth = (el.offsetWidth / 100) * stretch;
-    const max = W * scale;
+    const max = W * config.nameScale;
+
+    nm.style.fontSize = "100px";
+
+    const unitWidth =
+      (nm.offsetWidth / 100) * stretch;
 
     const size = unitWidth > 0
       ? Math.min(max, availableLength / unitWidth)
       : max;
 
-    el.style.fontSize =
-      `${Math.max(CONFIG.paper.minFontSize, size)}px`;
-  });
-}
+    nm.style.fontSize = `${
+      Math.max(CONFIG.paper.minFontSize, size)
+    }px`;
 
-    // 가상의 손 모양 마우스
+    /* ========================================
+       손 모양 커서
+    ======================================== */
+
     const hand = document.createElement("div");
+
     hand.className = "tear-hint-hand";
+    hand.setAttribute("aria-hidden", "true");
 
     hand.innerHTML = `
-      <svg class="hand-open" viewBox="0 0 26 26">
+      <svg
+        class="hand-open hint-hand-open open"
+        viewBox="0 0 32 32"
+      >
         <path d="
-          M7 14 V5 Q7 1 11 4 V11
-          V2 Q13 -1 15 2 V11
-          V4 Q18 1 19 5 V12
-          V8 Q22 6 23 10 V15
-          Q23 24 14 24 H12
-          Q7 24 4 19 L1 15
-          Q0 10 4 12 L7 15 Z
+          M9 17
+          V7
+          Q9 4 12 4
+          Q14 4 14 7
+          V13
+          V4
+          Q14 1 17 1
+          Q19 1 19 4
+          V13
+          V6
+          Q19 3 22 3
+          Q24 3 24 6
+          V14
+          V10
+          Q24 7 27 7
+          Q29 7 29 10
+          V20
+          Q29 30 20 30
+          H16
+          Q10 30 6 23
+          L2 17
+          Q0 13 4 13
+          Q6 13 9 17
+          Z
         "/>
       </svg>
 
-      <svg class="hand-grab" viewBox="0 0 26 26">
+      <svg
+        class="hand-grab hint-hand-grab grab"
+        viewBox="0 0 32 32"
+      >
         <path d="
-          M5 11 V7 Q5 4 8 5
-          V3 Q11 0 13 4
-          Q17 1 18 6
-          Q22 4 22 9 V15
-          Q22 23 14 23 H11
-          Q7 23 3 17 L1 13
-          Q0 9 5 11 Z
+          M7 13
+          V9
+          Q7 5 11 7
+          V5
+          Q11 1 15 4
+          Q18 1 20 6
+          Q24 3 25 8
+          Q29 6 29 12
+          V19
+          Q29 30 19 30
+          H15
+          Q9 30 5 23
+          L2 17
+          Q0 12 7 13
+          Z
         "/>
-        <path d="M8 5 V11 M13 4 V10 M18 6 V12"
-          fill="none"/>
+
+        <path
+          d="M11 7 V15 M16 5 V14 M21 7 V14"
+          fill="none"
+        />
       </svg>
     `;
 
     ghost.append(hand);
 
-    // 화면이나 종이 위치가 바뀌면 안내 종료
-    window.addEventListener("resize", stopHint);
-    strip.addEventListener("scroll", stopHint);
+    /* ========================================
+       이벤트 등록
+    ======================================== */
 
-  }, 800);
+    document.addEventListener(
+      "pointerdown", stopHint, true
+    );
+
+    document.addEventListener(
+      "keydown", stopHint, true
+    );
+
+    window.addEventListener(
+      "wheel", stopHint,
+      { capture: true, passive: true }
+    );
+
+    // 스크롤로 안내를 종료하지 않고 위치만 동기화
+    strip.addEventListener(
+      "scroll", syncHintPosition,
+      { passive: true }
+    );
+
+    // 모바일 주소창 변화 등에도 안내 유지
+    window.addEventListener(
+      "resize", syncHintPosition
+    );
+
+  }, 100);
 }
 
   /* ========================================
@@ -2056,7 +2367,7 @@ if (hintLabel) {
     bindEvents();
     layout();
     route();
-    startTearHint();
+    startScrollHint();
   }
 
   init();
