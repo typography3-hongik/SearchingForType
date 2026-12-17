@@ -1067,7 +1067,9 @@
 
     const x = state.mobile ? left.left : left.right;
 
-    const y = state.mobile ? center.top : Math.max(left.top, right.top);
+    const y = state.mobile
+  ? findit.getBoundingClientRect().top
+  : Math.max(left.top, right.top);
 
     const width = state.mobile ? right.right - left.left : right.left - left.right;
 
